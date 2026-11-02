@@ -51,7 +51,7 @@ python HAE/run_fertility.py                              # Sec. 4.1, ~2 min CPU
 python HAE/run_metro.py                                  # Sec. 4.2, Table 5 / Fig. 7, 1-5 min CPU
 python HAE/make_nonfunctional_figures.py                 # nonfunctional diagnostics (main_PHM.tex)
 python HAE/make_data_figures.py                          # Figs. 4 and 6
-python HAE/run_simulation.py --reps 100 --workers 56     # Sec. 3 (15-25 CPU-hours in total)
+python HAE/run_simulation.py --reps 100 --workers 56     # Sec. 3 (~80 CPU-hours; ~1.5 h on 56 workers)
 python HAE/summarize_simulation.py                       # Tables 2-3, Fig. 3
 python VHAE/run_metro.py --seeds 776 777 778
 python VHAE/run_fertility.py

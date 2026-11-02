@@ -80,6 +80,9 @@ paper; note its 24→16 feature layer is learned, not fixed).
 
 ## Typical run times
 
-Fertility ≈ 2 min; Metro ≈ 1–5 min per seed; rolling-origin ≈ 1–5 min per seed (1 CPU thread);
-simulation ≈ 15–30 s per FAE fit, i.e. 2 × 100 × 15 fits ≈ 15–25 CPU-hours
-(`--workers 56` on a 72-core server: ≈ 2 h).
+Measured for the runs in `HAE/results/`: fertility ≈ 2 min (laptop); Metro 1–1.5 min per seed on an
+idle laptop core, 4–10 min per seed on the server while the simulation was running; rolling-origin
+≈ 40 s per seed (laptop), 4–6 min (loaded server). Simulation: 3,000 (K, B) cells, each one FPCA
+and one FAE fit; ≈ 17 s per FAE fit on an idle laptop core, 96 s on average on the 72-thread server
+with 56 worker processes, i.e. ≈ 80 CPU-hours in total and ≈ 1.5 h of wall-clock time
+(`--workers 56`). No GPU is needed.
