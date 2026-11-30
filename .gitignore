@@ -1,7 +1,12 @@
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
 *.log
 /tmp/
 .Rproj.user
 _view_*.png
+.Rhistory
+.RData
+*.Rcheck/
+DHAE_*.tar.gz
+/doc/
+/Meta/
+inst/reproducibility/results/simulation/raw/
+inst/reproducibility/results/simulation/tuning/raw/

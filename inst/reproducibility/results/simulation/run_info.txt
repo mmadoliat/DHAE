@@ -1,0 +1,5 @@
+finished: 2026-11-30 16:18:36
+wall time of this invocation: 66.5 min
+rows: 3000 (expected 3000)
+median / max FAE time per cell: 28.5 / 46.0 s
+workers: 22; R 4.5.3; DHAE 0.1.0

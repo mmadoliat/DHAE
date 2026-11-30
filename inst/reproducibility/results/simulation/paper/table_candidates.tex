@@ -1,0 +1,12 @@
+\begin{tabular}{@{}lccc@{\hspace{1.2cm}}llccccc@{}}
+\toprule
+Candidate & Learning rate & Init.\ SD & $\lambda$ & Benchmark & $K$ & $B=8$ & 10 & 12 & 14 & 16 \\
+\midrule
+C1 & $7\times10^{-4}$ & 0.06 & $2\times10^{-4}$ & Linear & 3 & C3 & C3 & C3 & C3 & C3 \\
+C2 & $1.5\times10^{-3}$ & 0.06 & $2\times10^{-4}$ &  & 5 & C3 & C3 & C3 & C3 & C3 \\
+C3 & $1.5\times10^{-3}$ & 0.06 & $10^{-5}$ &  & 7 & C3 & C3 & C3 & C3 & C3 \\
+C4 & $7\times10^{-4}$ & 0.15 & $2\times10^{-4}$ & Nonlinear & 3 & C3 & C3 & C4 & C1 & C3 \\
+ & & &  &  & 5 & C3 & C3 & C1 & C1 & C1 \\
+ & & &  &  & 7 & C3 & C3 & C4 & C1 & C1 \\
+\bottomrule
+\end{tabular}

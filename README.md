@@ -1,77 +1,78 @@
-# DHAE — functional, hybrid and variational hybrid autoencoders for forecasting
+# DHAE
 
-Code, data and reproduction scripts for two papers by Mobina Pourmoshir, Hossein Haghbin and
-Mehdi Maadooliat:
+Functional and hybrid autoencoders with latent VAR dynamics for forecasting, in pure R.
 
-| Paper | Status | Folder |
-|---|---|---|
-| **HAE** — *Hybrid Autoencoders with Shared Temporal Latent Dynamics for Forecasting* | near submission | [`HAE/`](HAE/README.md) |
-| **VHAE** — variational extension (probabilistic latent states and forecasts) | draft | [`VHAE/`](VHAE/README.md) |
+`DHAE` implements the methods of *Hybrid Autoencoders with Shared Temporal Latent Dynamics for
+Forecasting* (Mobina Pourmoshir, Hossein Haghbin, Mehdi Maadooliat):
 
-Project website: <https://mmadoliat.github.io/DHAE> (source in [`docs/`](docs/)).
+* **FAE** (`fae()`): functional autoencoder with a fixed B-spline feature layer
+  $f_{tm} = \sum_j \omega_j x_t(s_j)\phi_m(s_j)$, multilayer-perceptron encoder and decoder,
+  and a fixed B-spline recovery layer, trained on a penalised reconstruction loss.
+* **Latent dynamics** (`fae_forecast()`, `var_fit()`, `var_forecast()`, `var_select()`):
+  VAR($q$) with intercept and optional ridge penalty on the latent series; order selection by
+  AIC/BIC/HQIC/FPE with statsmodels conventions; recursive multi-step forecasts decoded to curves.
+* **HAE** (`hae()`, `hae_forecast()`): hybrid autoencoder for curves observed together with a
+  vector of nonfunctional variables, with a shared latent space and a shared decoder.
+* **Baselines**: `fpca_forecast()` (B-spline FPCA + VAR) and `hpca_forecast()` (hybrid PCA + VAR).
+* **Simulation benchmarks** of the paper: `sim_linear()`, `sim_nonlinear()`,
+  `sim_oracle_forecast()`, `sim_noise_sd()`, `sim_design()`, `run_sim_replication()`.
+* **Data**: `us_fertility` and `metro_traffic()` (UCI Metro Interstate Traffic Volume, CC BY 4.0).
 
-## What the methods do
+The networks are trained with hand-written backpropagation in vectorised R (Adam with PyTorch
+semantics, AdamW, mini-batches, layer normalisation, gradient clipping, chronological early
+stopping); no compiler, Python or deep-learning library is needed.
 
-Each time point carries a curve $X_t(\cdot)$ observed on a grid and, for hybrid data, a vector
-$\mathbf y_t$ of scalar measurements. A fixed basis layer turns the curve into features
-$\mathbf f_t$; a neural encoder maps $[\mathbf f_t;\mathbf y_t]$ to a low-dimensional latent state
-$\mathbf h_t$; a VAR($q$) model forecasts $\mathbf h_{T+1},\dots,\mathbf h_{T+L}$; a shared decoder
-returns B-spline coefficients (hence smooth curves) and the scalar part.
-
-* **FAE / HAE**: deterministic encoder; point forecasts.
-* **VFAE / VHAE**: Gaussian encoder $q(\mathbf h_t\mid \mathbf x_t,\mathbf y_t)$ trained with a
-  $\beta$-weighted ELBO; Monte-Carlo predictive distributions for future curves and scalars.
-
-## Repository layout
-
-```
-src/hybridae/        shared library (bases, models, training, VAR forecasting, baselines, metrics, data)
-HAE/                 scripts reproducing the HAE paper + original notebooks (HAE/notebooks/)
-VHAE/                scripts for the VHAE paper
-data/                USAfertility.csv, metro_interstate_traffic_volume.zip (UCI, CC BY 4.0)
-docs/                project website (GitHub Pages)
-legacy/              exploratory notebooks and the former VAE/ MNIST tutorial
-REPRODUCIBILITY_AUDIT.md   what reproduces, what does not, and why
-```
+The Python implementation that preceded this package is preserved on the branch
+[`DHAE-claude`](https://github.com/mmadoliat/DHAE/tree/DHAE-claude).
 
 ## Installation
 
-```bash
-conda env create -f environment.yml      # creates/updates env "py39" and installs this package
-conda activate py39
-# or: pip install -r requirements.txt && pip install -e .
+```r
+# install.packages("remotes")
+remotes::install_github("mmadoliat/DHAE", build_vignettes = TRUE)
 ```
 
-The scripts also run without installation (they add `src/` to the path).
+or, from a clone of the repository, `R CMD build DHAE && R CMD INSTALL DHAE_0.1.0.tar.gz`.
 
-## Quick start
+## Example
 
-```bash
-python HAE/run_fertility.py                              # Sec. 4.1, ~2 min CPU
-python HAE/run_metro.py                                  # Sec. 4.2, Table 5 / Fig. 7, 1-5 min CPU
-python HAE/make_nonfunctional_figures.py                 # nonfunctional diagnostics (main_PHM.tex)
-python HAE/make_data_figures.py                          # Figs. 4 and 6
-python HAE/run_simulation.py --reps 100 --workers 56     # Sec. 3 (~80 CPU-hours; ~1.5 h on 56 workers)
-python HAE/summarize_simulation.py                       # Tables 2-3, Fig. 3
-python VHAE/run_metro.py --seeds 776 777 778
-python VHAE/run_fertility.py
+```r
+library(DHAE)
+sim <- sim_nonlinear(N = 500, seed = 1)
+Xtr <- sim$X[1:495, ]
+fit <- fae(Xtr, K = 5, grid = sim$grid, n_basis = 12)    # paper's simulation settings (~25 s)
+fc  <- fae_forecast(fit, h = 5)                           # VAR(1) on the latent series
+rel_mse(fc$forecast, sim$X_clean[496:500, ])
+fp  <- fpca_forecast(Xtr, K = 5, n_basis = 12, h = 5, grid = sim$grid)
+rel_mse(fp$forecast, sim$X_clean[496:500, ])
 ```
 
-Set `HYBRIDAE_MAX_EPOCHS=3` for a quick smoke test of any script. Every script writes its
-numbers to `*/results/...` (JSON/CSV) together with the software versions used.
-[`HAE/README.md`](HAE/README.md) maps every script to the paper item it produces and lists the
-settings stated in the manuscript next to those used where the manuscript is silent.
+See `vignette("DHAE")` for a short tour including a hybrid example.
 
-## Reproducibility notes
+## Reproducibility
 
-The HAE scripts implement the procedures as the manuscript (`main_HM.tex`, 2026-10-27) describes
-them. Linear baselines (FPCA, HPCA) reproduce exactly; autoencoder results depend on the seed and
-on the platform (torch build), so Metro results are also reported over ten training seeds.
-Several numbers in the manuscript are **not** reproduced by the committed code (simulation
-Tables 2-3, fertility relMSEs, Fig. 7) — please read
-[`REPRODUCIBILITY_AUDIT.md`](REPRODUCIBILITY_AUDIT.md) before citing them.
+Scripts reproducing the paper are installed in `system.file("reproducibility", package = "DHAE")`
+(source: [`inst/reproducibility`](inst/reproducibility)):
+
+* `simulation/tune_fae.R`, `simulation/run_simulation.R`, `simulation/summarize_simulation.R`,
+  `simulation/make_paper_tables_figures.R`: the simulation study of Appendix A (parallel PSOCK
+  runner; one configuration list at the top of `run_simulation.R`). The results reported in the
+  paper (100 replications, both benchmarks) and the LaTeX/pgfplots sources of Tables A1-A4 and
+  Figures A1-A2 are in `inst/reproducibility/results/simulation`;
+* `realdata/fertility.R`, `realdata/metro.R`: the two real-data analyses; their outputs are in
+  `inst/reproducibility/results/realdata`.
+
+## Validation
+
+The R implementation was checked against the Python/PyTorch code used for the paper:
+B-spline bases, FPCA + VAR(1) and VAR order selection agree to machine precision; started
+from the same initial weights, the R FAE reproduces the PyTorch training trajectory and the
+paper's fertility forecast error (relMSE 0.006102 vs 0.006101); simulation generators are
+distributionally equivalent; the Metro preprocessing reproduces the notebook's 1,214 days and
+49 variables. Hand-written gradients are tested against finite differences.
 
 ## License
 
-TODO: choose a license (e.g. MIT for code, CC BY 4.0 for text). The Metro data are from the UCI
-Machine Learning Repository (Hogue, 2019; CC BY 4.0).
+GPL-3. The Metro Interstate Traffic Volume data (Hogue, 2019, UCI Machine Learning Repository,
+doi:10.24432/C5X60B) are distributed under CC BY 4.0. The fertility rates correspond to the
+Human Fertility Database series for the U.S.A.; please cite the HFD when using them.

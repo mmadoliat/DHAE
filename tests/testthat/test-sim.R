@@ -1,0 +1,27 @@
+test_that("generators are reproducible and have the documented structure", {
+  a <- sim_nonlinear(N = 50, J = 20, seed = 3)
+  b <- sim_nonlinear(N = 50, J = 20, seed = 3)
+  expect_identical(a$X, b$X)
+  expect_equal(dim(a$X), c(50L, 20L))
+  expect_true(all(a$X_clean >= 0))
+  expect_equal(range(a$grid), c(15, 49))
+  expect_equal(sd(as.vector(a$X - a$X_clean)), 0.0017, tolerance = 0.1)
+  l <- sim_linear(N = 40, J = 25, seed = 3)
+  expect_equal(max(Mod(eigen(l$A)$values)), 0.98, tolerance = 1e-10)
+  expect_equal(qr(l$X_clean)$rank, 5L)
+  expect_error(sim_nonlinear(d = 3))
+  tr <- sim_trend_path(100, "det+ar1", seed = 1)
+  expect_equal(tr - sim_trend_path(100, "ar1", seed = 1), seq(-1, 1, length.out = 100))
+})
+
+test_that("run_sim_replication returns one row per (K, B)", {
+  cfg <- list(epochs = 4, hidden = 6, batch_size = 64, eval_every = 2)
+  r <- run_sim_replication("linear", seed = 2, K_grid = c(2, 3), B_grid = 8, noise = 0.05,
+                           fae_config_by_KB = cfg, design = list(N = 60, J = 20))
+  expect_equal(nrow(r), 2L)
+  expect_true(all(c("FPCA_recon", "FAE_recon", "FPCA_fore", "FAE_fore", "best_epoch") %in% names(r)))
+  expect_equal(unique(r$noise_sd), 0.05)
+  expect_identical(DHAE:::.cell_config("C3", 3, 10)$lambda, 1e-5)
+  expect_identical(DHAE:::.cell_config(fae_choice_paper(), 5, 30)$cand, "C4")
+  expect_identical(DHAE:::.cell_config(list("3,8" = "C2"), 3, 8)$lr, 1.5e-3)
+})

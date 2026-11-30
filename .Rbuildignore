@@ -1,0 +1,9 @@
+^data-raw$
+^.*\.Rproj$
+^\.Rproj\.user$
+^\.git$
+^\.gitignore$
+^\.github$
+^README\.Rmd$
+^doc$
+^Meta$

@@ -1,0 +1,129 @@
+---
+title: "Functional and hybrid autoencoders with latent VAR forecasting"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Functional and hybrid autoencoders with latent VAR forecasting}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 3.4)
+```
+
+```{r}
+library(DHAE)
+```
+
+The package implements the represent--forecast--reconstruct pipeline of
+*Hybrid Autoencoders with Shared Temporal Latent Dynamics for Forecasting*:
+a functional autoencoder (FAE) maps each curve to a low-dimensional latent
+vector, a VAR model forecasts the latent series, and the decoder maps the
+forecasts back to smooth curves. FPCA + VAR is the linear counterpart. The
+hybrid autoencoder (HAE) adds a vector of nonfunctional variables to every
+time point. The settings below are deliberately small so that the vignette
+builds in seconds; the paper's settings are in
+`system.file("reproducibility", package = "DHAE")`.
+
+## FAE versus FPCA on the nonlinear amplitude--phase benchmark
+
+```{r sim}
+sim <- sim_nonlinear(N = 200, J = 50, seed = 1)
+L <- 5
+itr <- 1:(200 - L); ite <- (200 - L + 1):200
+Xtr <- sim$X[itr, ]
+```
+
+FPCA + VAR(1) with $K = 3$ components of a 10-dimensional B-spline
+representation:
+
+```{r fpca}
+fp <- fpca_forecast(Xtr, K = 3, n_basis = 10, h = L, grid = sim$grid)
+```
+
+FAE with the same basis dimension and latent dimension (one tanh hidden layer
+of 32 units, chronological 85/15 early stopping, then a refit on all training
+curves for the selected number of epochs):
+
+```{r fae}
+fit <- fae(Xtr, K = 3, grid = sim$grid, n_basis = 10, hidden = 32,
+           epochs = 300, batch_size = 32, lr = 3e-3, eval_every = 25, seed = 1)
+fit
+fc <- fae_forecast(fit, h = L)          # VAR(1) on the latent series, decoded
+```
+
+Relative MSEs against the noise-free curves:
+
+```{r compare}
+data.frame(
+  method = c("FPCA", "FAE"),
+  reconstruction = c(rel_mse(fp$recon, sim$X_clean[itr, ]), rel_mse(fit$fitted, sim$X_clean[itr, ])),
+  forecast = c(rel_mse(fp$forecast, sim$X_clean[ite, ]), rel_mse(fc$forecast, sim$X_clean[ite, ])),
+  oracle = rel_mse(sim_oracle_forecast(sim, L = L, n_mc = 500), sim$X_clean[ite, ]))
+```
+
+```{r plot-fae}
+op <- par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
+for (l in c(1, 3, 5)) {
+  plot(sim$grid, sim$X[ite[l], ], col = "grey50", pch = 16, cex = 0.5,
+       xlab = "s", ylab = "x", main = paste("horizon", l))
+  lines(sim$grid, sim$X_clean[ite[l], ], lwd = 2)
+  lines(sim$grid, fp$forecast[l, ], col = "#DDAA33", lty = 2, lwd = 2)
+  lines(sim$grid, fc$forecast[l, ], col = "#BB5566", lwd = 2)
+}
+par(op)
+```
+
+The latent series and the fitted VAR are part of the result:
+
+```{r latent}
+head(fit$latent, 3)
+fc$var
+```
+
+`encode()`, `decode()` and `predict()` apply the fitted network to new curves.
+
+## A small hybrid example
+
+Here every time point carries a curve and three scalar variables that depend
+on the same latent state.
+
+```{r hybrid-data}
+set.seed(2)
+Y <- cbind(level = rowMeans(sim$X_clean) * 10,
+           z1 = sim$latent[, 1], z2 = sim$latent[, 2]) +
+  matrix(rnorm(200 * 3, sd = 0.01), 200)
+```
+
+The HAE concatenates the functional features with the standardised
+nonfunctional vector and learns one shared latent representation; the shared
+decoder returns both the curve coefficients and the scalar variables.
+
+```{r hae}
+hfit <- hae(Xtr, Y[itr, ], K = 3, grid = sim$grid, n_basis = 10, hidden = 32,
+            gamma = 1, epochs = 300, batch_size = 32, lr = 3e-3, seed = 1)
+hfc <- hae_forecast(hfit, h = L)
+hp <- hpca_forecast(Xtr, Y[itr, ], K = 3, h = L, p = 1)
+data.frame(
+  method = c("HPCA", "HAE"),
+  functional = c(rel_mse(hp$X_forecast, sim$X_clean[ite, ]), rel_mse(hfc$X, sim$X_clean[ite, ])),
+  nonfunctional = c(mean((hp$Y_forecast - Y[ite, ])^2), mean((hfc$Y - Y[ite, ])^2)))
+```
+
+Options used by the paper's Metro traffic analysis (two hidden layers with
+layer normalisation and GELU activations, layer-normalised inputs, AdamW,
+gradient clipping, chronological batches, a latent smoothness penalty, best
+validation checkpoint) are available through the arguments of `hae()`; see
+`?hae` and `system.file("reproducibility", "realdata", "metro.R", package = "DHAE")`.
+
+## Data
+
+* `us_fertility`: U.S. age-specific fertility rates 1933--2023 (91 x 42).
+* `metro_traffic()`: builds the daily hybrid observations (24-hour
+  log-volume curves and 49 weather, holiday and calendar variables) from the
+  UCI Metro Interstate Traffic Volume data shipped with the package.
+
+```{r data, eval = FALSE}
+m <- metro_traffic()
+dim(m$counts); dim(m$y_raw)
+```

@@ -1,0 +1,31 @@
+Package: DHAE
+Type: Package
+Title: Functional and Hybrid Autoencoders with Latent VAR Dynamics for Forecasting
+Version: 0.1.0
+Authors@R: c(
+    person("Mobina", "Pourmoshir", role = "aut"),
+    person("Hossein", "Haghbin", role = "aut"),
+    person("Mehdi", "Maadooliat", email = "mehdi.maadooliat@marquette.edu",
+           role = c("aut", "cre")))
+Description: Implements the methods of "Hybrid Autoencoders with Shared
+    Temporal Latent Dynamics for Forecasting": the functional autoencoder
+    (FAE) with fixed B-spline feature and recovery layers, the hybrid
+    autoencoder (HAE) for curves observed together with nonfunctional
+    vectors, latent vector-autoregressive forecasting, and the FPCA and
+    hybrid PCA baselines. Networks are trained in pure R with hand-written
+    backpropagation and Adam/AdamW. The package also provides the paper's
+    linear and nonlinear amplitude-phase simulation benchmarks, a
+    replication runner, the U.S. fertility curves, a preprocessor for the
+    UCI Metro Interstate Traffic Volume data, and reproducibility scripts.
+License: GPL-3
+URL: https://github.com/mmadoliat/DHAE
+BugReports: https://github.com/mmadoliat/DHAE/issues
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: stats, utils, withr
+Suggests: testthat (>= 3.0.0), knitr, rmarkdown, parallel
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+LazyData: true
+LazyDataCompression: xz
+Config/roxygen2/version: 8.1.0
